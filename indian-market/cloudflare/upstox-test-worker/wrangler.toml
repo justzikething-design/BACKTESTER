@@ -1,0 +1,6 @@
+name = "indian-market-upstox-test"
+main = "src/index.ts"
+compatibility_date = "2026-12-13"
+
+[observability]
+enabled = true
