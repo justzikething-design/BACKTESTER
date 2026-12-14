@@ -210,7 +210,7 @@ def backtest(df: pd.DataFrame, signal: pd.Series, fee_bps=5.0, slippage_bps=2.0,
     d=df.copy(); sig=signal.reindex(d.index).fillna(0).astype(int)
     if not allow_short: sig=sig.clip(lower=0)
     cost=(fee_bps+slippage_bps)/10000.0
-    trades=[]; pos=0; entry_px=sl=tp=None; entry_i=None; bars=0; equity=1.0
+    trades=[]; pos=0; entry_px=sl=tp=None; entry_i=None; bars=0; equity=1.0; blocked_direction=0
     for i in range(1,len(d)-1):
         row=d.iloc[i]; nxt=d.iloc[i+1]
         if pos:
