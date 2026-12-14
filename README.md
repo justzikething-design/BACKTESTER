@@ -1,0 +1,39 @@
+# Binance Futures Strategy Research Lab
+
+Public research code for 60 unconventional Binance USDⓈ-M perpetual-futures strategy candidates.
+
+## Status
+This is an initial research framework, **not 60 validated profitable engines**. Strategies with unavailable derivatives/order-book/options/cross-asset inputs are explicitly blocked. No synthetic values are substituted. Some model-labelled candidates are transparent rule-based proxies, not trained HMM/RL/Hawkes models; see strategy descriptions in `research_engine.py`.
+
+## Included
+- 60 individually named strategy candidates across liquidity, derivatives, cross-asset, volatility, structure, quant, machine-learning proxies, carry and options.
+- OHLCV feature engineering.
+- Data-availability checks.
+- Next-bar-open entry simulation.
+- ATR stop and RR target.
+- Fee, slippage and available funding adjustment.
+- Per-strategy trade logs and summary report.
+
+## Quick start
+```bash
+python -m pip install -r requirements.txt
+python research_engine.py data/BTCUSDT_15m.csv --out results --fee-bps 5 --slippage-bps 2 --rr 2
+```
+
+CSV must contain timestamp (or time/datetime/date/open_time), open, high, low, close, volume. Optional columns can unlock specialized strategies:
+`funding_rate, open_interest, top_long_short_ratio, global_long_short_ratio, taker_buy_base, taker_sell_base, cvd, long_liquidations, short_liquidations, bid_depth, ask_depth, book_imbalance, spot_close, perp_mark, implied_volatility, put_call_skew, gamma_exposure, btc_return, market_return, peer_return`.
+
+## Critical research caveats
+1. Use timestamp-aligned Binance data; do not mix candle intervals or look ahead.
+2. The baseline simulator is deliberately simple. Funding is approximated per bar if a funding column is present; replace with actual funding event timestamps for final tests.
+3. Stops/targets are evaluated from subsequent OHLC bars. If both are touched in one bar, stop is conservatively assumed first.
+4. It is unlevered and does not simulate liquidation, margin tiers, portfolio concurrency, market impact or maker/taker routing.
+5. Cross-sectional, order-book and options candidates need dedicated synchronized data adapters before their results are meaningful.
+6. No strategy should be deployed live from these preliminary results. Require walk-forward and untouched out-of-sample validation.
+
+## Research gates
+- Report trade count, PF, win rate, net return and max drawdown.
+- Require a meaningful trade sample (target >=300 where feasible).
+- Validate across BTC, ETH and liquid altcoins, multiple timeframes and market regimes.
+- Include realistic fee tiers, spread, slippage, funding and portfolio-level exposure.
+- Preserve original parameters and label every optimized variant separately.
