@@ -197,18 +197,18 @@ def run_signal(df: pd.DataFrame, strategy: Strategy) -> pd.Series:
     return _dir(s).fillna(0)
 
 def backtest(df: pd.DataFrame, signal: pd.Series, fee_bps=5.0, slippage_bps=2.0,
-             funding_col="funding_rate", stop_atr=2.0, target_rr=2.0,
+             funding_col="funding_payment_rate", stop_atr=2.0, target_rr=2.0,
              max_holding=96, allow_short=True):
-    """Single-position, next-open execution, ATR stop/target, costs on both sides.
+    """Single-position simulator: closed-bar signal, next-open entry, ATR exits.
 
-    Funding is charged per bar only when a populated funding_rate column exists.
-    This bar-level approximation must be replaced with actual funding timestamps
-    for final validation. No leverage is assumed; returns are unlevered.
+    Funding cash flows are applied only on rows containing an actual settlement
+    event. If only a forward-filled funding signal is supplied, do not pass it
+    as funding_col. Stop is assumed first when stop and target touch in one bar.
     """
     d=df.copy(); sig=signal.reindex(d.index).fillna(0).astype(int)
     if not allow_short: sig=sig.clip(lower=0)
-    fee=(fee_bps+slippage_bps)/10000.0
-    trades=[]; pos=0; entry=entry_px=sl=tp=None; entry_i=None; bars=0; equity=1.0
+    cost=(fee_bps+slippage_bps)/10000.0
+    trades=[]; pos=0; entry_px=sl=tp=None; entry_i=None; bars=0; equity=1.0
     for i in range(1,len(d)-1):
         row=d.iloc[i]; nxt=d.iloc[i+1]
         if pos:
@@ -228,24 +228,43 @@ def backtest(df: pd.DataFrame, signal: pd.Series, fee_bps=5.0, slippage_bps=2.0,
                 if funding_col in d.columns:
                     f=pd.to_numeric(d[funding_col].iloc[entry_i+1:i+1],errors="coerce").fillna(0)
                     funding=float((-pos*f).sum())
-                net=gross-2*fee+funding
+                net=gross-2*cost+funding
                 equity*=max(0.000001,1+net)
-                trades.append({"entry_time":d.index[entry_i],"exit_time":d.index[i],"side":"LONG" if pos==1 else "SHORT","entry":entry_px,"exit":exit_px,"gross_return":gross,"funding_return":funding,"net_return":net,"bars":bars,"exit_reason":reason,"equity":equity})
-                pos=0; entry=None; entry_px=sl=tp=None; entry_i=None; bars=0
+                trades.append({"entry_time":d.index[entry_i],"exit_time":d.index[i],
+                    "side":"LONG" if pos==1 else "SHORT","entry":entry_px,"exit":exit_px,
+                    "gross_return":gross,"funding_return":funding,"net_return":net,
+                    "bars":bars,"exit_reason":reason,"equity":equity})
+                pos=0; entry_px=sl=tp=None; entry_i=None; bars=0
         if not pos and sig.iloc[i]!=0:
-            pos=int(sig.iloc[i]); entry_i=i+1; entry_px=float(nxt.open)
-            a=float(d.atr.iloc[i]) if "atr" in d and pd.notna(d.atr.iloc[i]) else np.nan
-            if not np.isfinite(a) or a<=0: pos=0; continue
-            sl=entry_px-pos*stop_atr*a; tp=entry_px+pos*stop_atr*a*target_rr
+            candidate=int(sig.iloc[i]); atr=float(d.atr.iloc[i]) if "atr" in d and pd.notna(d.atr.iloc[i]) else np.nan
+            if not np.isfinite(atr) or atr<=0: continue
+            pos=candidate; entry_i=i+1; entry_px=float(nxt.open)
+            sl=entry_px-pos*stop_atr*atr
+            tp=entry_px+pos*stop_atr*atr*target_rr
+    # Mark any still-open position to the last close so no trade disappears.
+    if pos and entry_i is not None:
+        last_i=len(d)-1; exit_px=float(d.close.iloc[last_i])
+        gross=pos*(exit_px/entry_px-1); funding=0.0
+        if funding_col in d.columns:
+            f=pd.to_numeric(d[funding_col].iloc[entry_i+1:last_i+1],errors="coerce").fillna(0)
+            funding=float((-pos*f).sum())
+        net=gross-2*cost+funding
+        equity*=max(0.000001,1+net)
+        trades.append({"entry_time":d.index[entry_i],"exit_time":d.index[last_i],
+            "side":"LONG" if pos==1 else "SHORT","entry":entry_px,"exit":exit_px,
+            "gross_return":gross,"funding_return":funding,"net_return":net,
+            "bars":bars,"exit_reason":"end_of_data","equity":equity})
     t=pd.DataFrame(trades)
-    if t.empty: return {"trades":t,"metrics":{"trades":0,"profit_factor":0.0,"win_rate":0.0,"net_return":0.0,"max_drawdown":0.0}}
+    if t.empty:
+        return {"trades":t,"metrics":{"trades":0,"profit_factor":0.0,"win_rate":0.0,
+            "net_return":0.0,"max_drawdown":0.0,"avg_trade":0.0}}
     wins=t.loc[t.net_return>0,"net_return"].sum()
     losses=-t.loc[t.net_return<0,"net_return"].sum()
     eq=pd.Series([1.0]+t.equity.tolist())
     dd=(eq/eq.cummax()-1).min()
     metrics={"trades":len(t),"profit_factor":float(wins/losses) if losses>0 else float("inf"),
-             "win_rate":float((t.net_return>0).mean()),"net_return":float(t.equity.iloc[-1]-1),
-             "max_drawdown":float(dd),"avg_trade":float(t.net_return.mean())}
+        "win_rate":float((t.net_return>0).mean()),"net_return":float(t.equity.iloc[-1]-1),
+        "max_drawdown":float(dd),"avg_trade":float(t.net_return.mean())}
     return {"trades":t,"metrics":metrics}
 
 def load_csv(path):
@@ -256,23 +275,56 @@ def load_csv(path):
         d=d.dropna(subset=[time_col]).set_index(time_col)
     return build_features(d)
 
+def _trade_metrics(trades):
+    if trades is None or trades.empty:
+        return {"trades":0,"profit_factor":0.0,"win_rate":0.0,"net_return":0.0,"max_drawdown":0.0}
+    w=trades.loc[trades.net_return>0,"net_return"].sum()
+    l=-trades.loc[trades.net_return<0,"net_return"].sum()
+    eq=(1+trades.net_return).cumprod()
+    dd=(eq/eq.cummax()-1).min()
+    return {"trades":len(trades),"profit_factor":float(w/l) if l>0 else float("inf"),
+        "win_rate":float((trades.net_return>0).mean()),"net_return":float(eq.iloc[-1]-1),
+        "max_drawdown":float(dd)}
+
 def run_universe(csv_path, out_dir="results", fee_bps=5, slippage_bps=2, rr=2):
     from pathlib import Path
     out=Path(out_dir); out.mkdir(parents=True,exist_ok=True)
-    d=load_csv(csv_path); rows=[]; catalog=strategy_catalog()
+    d=load_csv(csv_path); rows=[]; yearly_rows=[]; catalog=strategy_catalog()
     for st in catalog:
         available,missing=strategy_availability(d,st)
         if not available:
-            rows.append({"id":st.id,"strategy":st.name,"family":st.family,"status":"BLOCKED_MISSING_DATA","missing_columns":",".join(missing)})
+            rows.append({"id":st.id,"strategy":st.name,"family":st.family,
+                "status":"BLOCKED_MISSING_DATA","missing_columns":",".join(missing)})
             continue
         try:
-            result=backtest(d,run_signal(d,st),fee_bps=fee_bps,slippage_bps=slippage_bps,target_rr=rr)
-            rows.append({"id":st.id,"strategy":st.name,"family":st.family,"status":"TESTED",**result["metrics"]})
-            result["trades"].to_csv(out/f"trades_{st.id:02d}.csv",index=False)
-        except Exception as e:
-            rows.append({"id":st.id,"strategy":st.name,"family":st.family,"status":"ERROR","error":str(e)})
-    report=pd.DataFrame(rows).sort_values(["status","profit_factor"] if "profit_factor" in rows[0] else ["status"],ascending=[True,False] if "profit_factor" in rows[0] else [True])
+            sig=run_signal(d,st)
+            full=backtest(d,sig,fee_bps=fee_bps,slippage_bps=slippage_bps,target_rr=rr)
+            trades=full["trades"]
+            row={"id":st.id,"strategy":st.name,"family":st.family,"status":"TESTED",**full["metrics"]}
+            # Chronological 60/20/20 split; features use only their trailing past.
+            n=len(d); cut1=int(n*0.60); cut2=int(n*0.80)
+            for label,left,right in [("train",0,cut1),("validation",cut1,cut2),("test",cut2,n)]:
+                if right-left<3:
+                    metrics=_trade_metrics(pd.DataFrame())
+                else:
+                    part=backtest(d.iloc[left:right],sig.iloc[left:right],fee_bps=fee_bps,
+                        slippage_bps=slippage_bps,target_rr=rr)["trades"]
+                    metrics=_trade_metrics(part)
+                for key,value in metrics.items(): row[f"{label}_{key}"]=value
+            rows.append(row)
+            trades.to_csv(out/f"trades_{st.id:02d}.csv",index=False)
+            if not trades.empty:
+                trades=trades.copy()
+                trades["year"]=pd.to_datetime(trades.exit_time,utc=True).dt.year
+                for year,group in trades.groupby("year"):
+                    yearly_rows.append({"id":st.id,"strategy":st.name,"year":int(year),**_trade_metrics(group)})
+        except Exception as exc:
+            rows.append({"id":st.id,"strategy":st.name,"family":st.family,"status":"ERROR","error":str(exc)})
+    report=pd.DataFrame(rows)
+    if "profit_factor" in report:
+        report=report.sort_values(["status","profit_factor"],ascending=[True,False],na_position="last")
     report.to_csv(out/"strategy_report.csv",index=False)
+    pd.DataFrame(yearly_rows).to_csv(out/"yearly_results.csv",index=False)
     return report
 
 if __name__=="__main__":
