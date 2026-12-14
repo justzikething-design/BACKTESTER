@@ -63,7 +63,7 @@ def build_features(raw: pd.DataFrame) -> pd.DataFrame:
         if c in d.columns: d[c]=pd.to_numeric(d[c],errors="coerce")
     d=d.dropna(subset=["open","high","low","close","volume"]).sort_index()
     d=d[~d.index.duplicated(keep="last")]
-    d["ret"]=d.close.pct_change()
+    d["ret"]=d.close.pct_change(fill_method=None)
     if not isinstance(d.index, pd.DatetimeIndex):
         # Preserve deterministic order; time-of-day strategy is explicitly unavailable.
         pass
@@ -79,13 +79,13 @@ def build_features(raw: pd.DataFrame) -> pd.DataFrame:
     d["don_hi"]=d.high.shift(1).rolling(20).max()
     d["don_lo"]=d.low.shift(1).rolling(20).min()
     d["ret_z"]=_z(d.ret,50)
-    d["momentum_12"]=d.close.pct_change(12)
-    d["momentum_48"]=d.close.pct_change(48)
-    d["momentum_96"]=d.close.pct_change(96)
+    d["momentum_12"]=d.close.pct_change(12,fill_method=None)
+    d["momentum_48"]=d.close.pct_change(48,fill_method=None)
+    d["momentum_96"]=d.close.pct_change(96,fill_method=None)
     d["volatility"] = d.ret.rolling(48).std()
     d["vol_rank"]=_rolling_rank(d.volatility,200)
     d["funding_z"]=_z(_col(d,"funding_rate"),100)
-    d["oi_change"]=_col(d,"open_interest").pct_change()
+    d["oi_change"]=_col(d,"open_interest").pct_change(fill_method=None)
     d["oi_z"]=_z(d.oi_change,50)
     d["book_imbalance"]=_col(d,"book_imbalance")
     if "taker_sell_base" not in d and "taker_buy_base" in d:
