@@ -32,7 +32,9 @@ def download(symbol="BTCUSDT", interval="15m", start="2020-01", end=None, out="d
         print(f"Downloaded {symbol} {interval} {ym}: {len(f)} bars")
     if not frames: raise RuntimeError("No monthly archives downloaded; check symbol, interval and date range")
     d=pd.concat(frames,ignore_index=True)
-    d["timestamp"]=pd.to_datetime(pd.to_numeric(d.open_time),unit="ms",utc=True)
+    raw_ts=pd.to_numeric(d.open_time,errors="coerce")
+    unit="us" if raw_ts.dropna().median()>1e14 else "ms"
+    d["timestamp"]=pd.to_datetime(raw_ts,unit=unit,utc=True)
     for c in ["open","high","low","close","volume"]:
         d[c]=pd.to_numeric(d[c],errors="coerce")
     d=d.dropna(subset=["timestamp","open","high","low","close","volume"])
