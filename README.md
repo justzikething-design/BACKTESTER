@@ -37,3 +37,9 @@ CSV must contain timestamp (or time/datetime/date/open_time), open, high, low, c
 - Validate across BTC, ETH and liquid altcoins, multiple timeframes and market regimes.
 - Include realistic fee tiers, spread, slippage, funding and portfolio-level exposure.
 - Preserve original parameters and label every optimized variant separately.
+
+
+## Expanded backtest protocol
+The public multi-coin workflow runs BTCUSDT, ETHUSDT, BNBUSDT, SOLUSDT, XRPUSDT, DOGEUSDT, ADAUSDT, LINKUSDT, LTCUSDT and TRXUSDT on 15m, 1h and 4h data from January 2020 through the latest completed monthly archive. It downloads Binance USD-M monthly funding archives when available. Funding signals are forward-filled for signal features; funding cash flows are applied only on settlement-event rows.
+
+Reports include full-period, chronological 60/20/20 train/validation/test metrics and year-by-year results. See `docs/BACKTEST_PROTOCOL.md`. Order-book, liquidation and options strategies remain blocked until true historical event datasets are supplied.
