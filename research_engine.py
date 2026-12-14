@@ -144,7 +144,7 @@ def strategy_catalog():
     add(23,"Lead-Lag Coin Propagation","cross_asset",("peer_return",),"Trade lagged peer returns.",lambda d:_dir(d.peer_ret.shift(1)))
     add(24,"BTC-to-Altcoin Transmission","cross_asset",("btc_return",),"Trade delayed BTC impulse in altcoins.",lambda d:_dir(d.btc_ret.shift(2)))
     add(25,"Coin Relationship Breakdown","cross_asset",("peer_return",),"Fade extreme rolling residual from peer.",lambda d:_dir(-_z(d.ret-d.peer_ret,100)))
-    add(26,"Cross-Exchange Price Dislocation","cross_asset",("peer_return",),"Trade exchange price dislocation; requires synchronized venue data.",lambda d:_dir(-_z(d.ret-d.peer_ret,50)))
+    add(26,"Cross-Exchange Price Dislocation","cross_asset",("exchange_return",),"Trade synchronized cross-venue price dislocation; requires a second venue feed.",lambda d:_dir(-_z(d.ret-d.exchange_return,50)))
     add(27,"Perpetual-Spot Statistical Arbitrage","derivatives",("spot_close","perp_mark"),"Mean-revert perpetual/spot basis.",lambda d:_dir(-d.basis_z))
     add(28,"Volatility-Adjusted Pairs Trading","cross_asset",("peer_return",),"Mean-revert beta-adjusted peer residual.",lambda d:_dir(-_z(d.ret-d.peer_ret,100)))
     add(29,"Correlation Regime Reversal","cross_asset",("peer_return",),"Trade residuals when rolling correlation breaks down.",lambda d:_dir(-_z(d.ret-d.peer_ret,50).where(d.ret.rolling(30).corr(d.peer_ret).abs()<0.3,0)))
