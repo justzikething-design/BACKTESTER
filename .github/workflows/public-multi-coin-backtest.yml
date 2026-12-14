@@ -1,0 +1,51 @@
+name: Public Multi-Coin Strategy Backtests
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "research_engine.py"
+      - "download_binance.py"
+      - "requirements.txt"
+      - ".github/workflows/public-multi-coin-backtest.yml"
+      - "tests/**"
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: public-multi-coin-backtest
+  cancel-in-progress: false
+jobs:
+  backtest:
+    name: ${{ matrix.symbol }} ${{ matrix.interval }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        symbol: [BTCUSDT, ETHUSDT, BNBUSDT, SOLUSDT, XRPUSDT, DOGEUSDT, ADAUSDT, LINKUSDT, LTCUSDT, TRXUSDT]
+        interval: [15m, 1h, 4h]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Download public Binance USD-M klines
+        run: python download_binance.py --symbol ${{ matrix.symbol }} --interval ${{ matrix.interval }} --start 2020-01 --out data
+      - name: Run candidate strategies
+        run: |
+          python research_engine.py data/${{ matrix.symbol }}_${{ matrix.interval }}_2020-01_latest.csv --out results/${{ matrix.symbol }}_${{ matrix.interval }} --fee-bps 5 --slippage-bps 2 --rr 2
+      - name: Add run metadata
+        if: always()
+        run: |
+          mkdir -p results/${{ matrix.symbol }}_${{ matrix.interval }}
+          printf "symbol=%s\ninterval=%s\nstart=2020-01\nfee_bps=5\nslippage_bps=2\nrr=2\n" "${{ matrix.symbol }}" "${{ matrix.interval }}" > results/${{ matrix.symbol }}_${{ matrix.interval }}/run_metadata.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.symbol }}-${{ matrix.interval }}
+          path: results/${{ matrix.symbol }}_${{ matrix.interval }}/
+          if-no-files-found: warn
+          retention-days: 30
