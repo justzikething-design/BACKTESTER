@@ -64,19 +64,19 @@ def download(symbol="BTCUSDT", interval="15m", start="2020-01", end=None, out="d
         d["taker_sell_base"]=(d["volume"]-d["taker_buy_base"]).clip(lower=0)
     if with_funding and funding_frames:
         funding=pd.concat(funding_frames,ignore_index=True).dropna().drop_duplicates("event_time").sort_values("event_time")
-        d["funding_rate"]=float("nan")
+        d["funding_payment_rate"]=float("nan")
         # Assign each settlement to the candle containing its timestamp.
         candle_times=d["timestamp"].astype("int64").to_numpy()
         event_times=funding["event_time"].astype("int64").to_numpy()
         indices=pd.Series(candle_times).searchsorted(event_times,side="right")-1
         valid=(indices>=0)&(indices<len(d))
         for idx,rate in zip(indices[valid],funding.loc[valid,"funding_rate"]):
-            d.loc[int(idx),"funding_rate"]=float(rate)
-    Path(out).mkdir(parents=True,exist_ok=True)
-    end_label=str(end_p)
+            d.loc[int(idx),"funding_payment_rate"]=float(rate)
+    if "funding_payment_rate" in d:\n        d["funding_rate"]=d["funding_payment_rate"].ffill()\n    Path(out).mkdir(parents=True,exist_ok=True)
+    end_label=str(end_p) if end else "latest"
     path=Path(out)/f"{symbol}_{interval}_{start}_{end_label}.csv"
     keep=["timestamp","open","high","low","close","volume"]
-    keep += [c for c in ["trade_count","taker_buy_base","taker_sell_base","funding_rate"] if c in d.columns]
+    keep += [c for c in ["trade_count","taker_buy_base","taker_sell_base","funding_rate","funding_payment_rate"] if c in d.columns]
     d[keep].to_csv(path,index=False)
     print(f"Saved {len(d)} bars to {path}")
     if missing: print("Missing kline months:",", ".join(missing))
