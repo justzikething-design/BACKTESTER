@@ -86,8 +86,12 @@ def build_features(raw: pd.DataFrame) -> pd.DataFrame:
     d["oi_change"]=_col(d,"open_interest").pct_change()
     d["oi_z"]=_z(d.oi_change,50)
     d["book_imbalance"]=_col(d,"book_imbalance")
+    if "taker_sell_base" not in d and "taker_buy_base" in d:
+        d["taker_sell_base"]=(d["volume"]-d["taker_buy_base"]).clip(lower=0)
     d["flow_imbalance"]=(_col(d,"taker_buy_base")-_col(d,"taker_sell_base"))/(_col(d,"taker_buy_base")+_col(d,"taker_sell_base"))
-    if "cvd" in d: d["cvd_div"]=d.cvd.pct_change(12)-d.close.pct_change(12)
+    if "taker_buy_base" in d and "taker_sell_base" in d:
+        d["cvd"]=(_col(d,"taker_buy_base")-_col(d,"taker_sell_base")).cumsum()
+    if "cvd" in d: d["cvd_div"]=_z(d.cvd.diff(12),50)-_z(d.close.pct_change(12),50)
     else: d["cvd_div"]=np.nan
     d["liq_imbalance"]=(_col(d,"short_liquidations")-_col(d,"long_liquidations"))/(_col(d,"short_liquidations")+_col(d,"long_liquidations"))
     d["positioning_z"]=_z(_col(d,"top_long_short_ratio"),100)
