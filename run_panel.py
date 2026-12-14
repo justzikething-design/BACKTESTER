@@ -36,7 +36,7 @@ def run_panel(data_dir="data",out_dir="results",interval="1h",start="2020-01",fe
         others=[s for s in raw if s!=symbol]
         peers=[s for s in others if s!="BTCUSDT"]
         enriched=d.copy()
-        enriched["btc_return"]=returns["BTCUSDT"] if "BTCUSDT" in returns else float("nan")
+        enriched["btc_return"]=returns["BTCUSDT"] if "BTCUSDT" in returns and symbol!="BTCUSDT" else float("nan")
         enriched["market_return"]=returns[others].mean(axis=1) if others else float("nan")
         enriched["peer_return"]=returns[peers].mean(axis=1) if peers else enriched["market_return"]
         enriched_path=data_dir/f"{symbol}_{interval}_{start}_panel.csv"
