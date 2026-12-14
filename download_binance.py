@@ -67,10 +67,10 @@ def download(symbol="BTCUSDT", interval="15m", start="2020-01", end=None, out="d
     if with_funding and funding_frames:
         funding=pd.concat(funding_frames,ignore_index=True).dropna().drop_duplicates("event_time").sort_values("event_time")
         d["funding_payment_rate"]=float("nan")
-        # Assign each settlement to the candle containing its timestamp.
+        # Assign each settlement to the first candle opening at or after its timestamp.
         candle_times=d["timestamp"].astype("int64").to_numpy()
         event_times=funding["event_time"].astype("int64").to_numpy()
-        indices=pd.Series(candle_times).searchsorted(event_times,side="right")-1
+        indices=pd.Series(candle_times).searchsorted(event_times,side="left")
         valid=(indices>=0)&(indices<len(d))
         for idx,rate in zip(indices[valid],funding.loc[valid,"funding_rate"]):
             d.loc[int(idx),"funding_payment_rate"]=float(rate)
