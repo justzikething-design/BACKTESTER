@@ -30,7 +30,7 @@ def run_panel(data_dir="data",out_dir="results",interval="1h",start="2020-01",fe
             print(f"SKIP {symbol}: {exc}")
     if len(raw)<2: raise RuntimeError("At least two symbols with historical data are required for panel tests")
     close=pd.DataFrame({s:d.close for s,d in raw.items()}).sort_index()
-    returns=close.pct_change()
+    returns=close.pct_change(fill_method=None)
     reports=[]
     for symbol,d in raw.items():
         others=[s for s in raw if s!=symbol]
