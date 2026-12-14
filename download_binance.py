@@ -34,6 +34,8 @@ def download(symbol="BTCUSDT", interval="15m", start="2020-01", end=None, out="d
         frame=_get_csv(url,header=None)
         if frame is None:
             missing.append(ym); continue
+        if str(frame.iloc[0,0]).strip().lower() in ("open_time","open time","timestamp"):
+            frame=frame.iloc[1:].reset_index(drop=True)
         if frame.shape[1]>=12:
             frame=frame.iloc[:,:12]; frame.columns=KLINE_COLS
         elif frame.shape[1]>=6:
@@ -72,7 +74,9 @@ def download(symbol="BTCUSDT", interval="15m", start="2020-01", end=None, out="d
         valid=(indices>=0)&(indices<len(d))
         for idx,rate in zip(indices[valid],funding.loc[valid,"funding_rate"]):
             d.loc[int(idx),"funding_payment_rate"]=float(rate)
-    if "funding_payment_rate" in d:\n        d["funding_rate"]=d["funding_payment_rate"].ffill()\n    Path(out).mkdir(parents=True,exist_ok=True)
+    if "funding_payment_rate" in d:
+        d["funding_rate"]=d["funding_payment_rate"].ffill()
+    Path(out).mkdir(parents=True,exist_ok=True)
     end_label=str(end_p) if end else "latest"
     path=Path(out)/f"{symbol}_{interval}_{start}_{end_label}.csv"
     keep=["timestamp","open","high","low","close","volume"]
