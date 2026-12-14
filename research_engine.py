@@ -60,6 +60,9 @@ def build_features(raw: pd.DataFrame) -> pd.DataFrame:
     d=d.dropna(subset=["open","high","low","close","volume"]).sort_index()
     d=d[~d.index.duplicated(keep="last")]
     d["ret"]=d.close.pct_change()
+    if not isinstance(d.index, pd.DatetimeIndex):
+        # Preserve deterministic order; time-of-day strategy is explicitly unavailable.
+        pass
     d["atr"]=_atr(d)
     d["atr_pct"]=d.atr/d.close
     d["ema_fast"]=_ema(d.close,12); d["ema_slow"]=_ema(d.close,48)
@@ -143,7 +146,7 @@ def strategy_catalog():
     add(32,"Volatility Compression Memory","volatility",(),"Breakout after persistent low realized volatility.",lambda d:_dir((c(d)-d.don_hi).where((d.vol_rank<0.2)&(c(d)>d.don_hi),0)-(d.don_lo-c(d)).where((d.vol_rank<0.2)&(c(d)<d.don_lo),0)))
     add(33,"Volatility Shock Continuation","volatility",(),"Follow directional return shock with expanding range.",lambda d:_dir(d.ret_z.where(d.range_z>1,0)))
     add(34,"Jump Reversal","volatility",(),"Fade extreme single-bar return jumps.",lambda d:_dir(-d.ret_z.where(d.ret_z.abs()>2.5,0)))
-    add(35,"Intraday Volatility Seasonality","seasonality",(),"Trade time-of-day seasonal return; requires timestamp index.",lambda d:_dir(d.ret.groupby(d.index.hour).transform("mean")))
+    add(35,"Intraday Volatility Seasonality","seasonality",(),"Historical time-of-day drift using only prior observations; requires timestamp index.",lambda d:_dir(d.ret.groupby(d.index.hour).transform(lambda x: x.shift(1).rolling(30,min_periods=10).mean())))
     add(36,"Multi-Scale Fractal Regime","structure",(),"Use agreement of short and long momentum horizons.",lambda d:_dir(d.momentum_12.where(d.momentum_12*d.momentum_96>0,0)))
     add(37,"Entropy-Based Trend Detection","quant",(),"Use return sign entropy as a trend persistence proxy.",lambda d:_dir(d.momentum_48.where(d.ret.rolling(30).apply(lambda x: -(pd.Series(x).value_counts(normalize=True)*np.log2(pd.Series(x).value_counts(normalize=True))).sum(),raw=False)<0.9,0)))
     add(38,"Hurst-Adaptive Trading","quant",(),"Approximate persistence using lagged return autocorrelation.",lambda d:_dir(d.momentum_48.where(d.ret.rolling(50).apply(lambda x: pd.Series(x).autocorr(),raw=False)>0.1,-d.ret_z.where(d.ret.rolling(50).apply(lambda x: pd.Series(x).autocorr(),raw=False)<-0.1,0))))
