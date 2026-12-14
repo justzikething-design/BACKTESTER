@@ -37,6 +37,14 @@ class StrategyLabTests(unittest.TestCase):
         self.assertGreaterEqual(result["metrics"]["trades"],0)
         self.assertGreaterEqual(result["metrics"]["max_drawdown"],-1.0)
 
+    def test_no_same_direction_reentry_after_stop(self):
+        d=self.data.iloc[:12].copy()
+        d["open"]=100.0; d["high"]=101.0; d["low"]=97.0; d["close"]=100.0; d["atr"]=1.0
+        sig=pd.Series(1,index=d.index,dtype=int)
+        result=backtest(d,sig,fee_bps=0,slippage_bps=0,stop_atr=2,target_rr=2)
+        self.assertEqual(result["metrics"]["trades"],1)
+        self.assertEqual(result["trades"].iloc[0]["exit_reason"],"stop")
+
     def test_missing_derivatives_are_blocked(self):
         st=next(x for x in strategy_catalog() if x.id==11)
         available,missing=strategy_availability(self.data,st)
