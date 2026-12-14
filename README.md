@@ -43,3 +43,10 @@ CSV must contain timestamp (or time/datetime/date/open_time), open, high, low, c
 The public multi-coin workflow runs BTCUSDT, ETHUSDT, BNBUSDT, SOLUSDT, XRPUSDT, DOGEUSDT, ADAUSDT, LINKUSDT, LTCUSDT and TRXUSDT on 15m, 1h and 4h data from January 2020 through the latest completed monthly archive. It downloads Binance USD-M monthly funding archives when available. Funding signals are forward-filled for signal features; funding cash flows are applied only on settlement-event rows.
 
 Reports include full-period, chronological 60/20/20 train/validation/test metrics and year-by-year results. See `docs/BACKTEST_PROTOCOL.md`. Order-book, liquidation and options strategies remain blocked until true historical event datasets are supplied.
+
+## Synchronized multi-asset backtests
+Run `python run_panel.py --data data --out results --interval 1h --start 2020-01` after downloading the 10-symbol panel. The public GitHub Actions workflow performs this for 5m, 15m, 1h and 4h. The 5m sample starts in 2022 to keep the run within practical CI limits; the other intervals start in 2020. Panel features include BTC return, equal-weighted market return excluding the target, and peer basket return. Cross-exchange strategy #26 is correctly blocked until a second venue's synchronized historical prices are supplied.
+
+The simulator now suppresses same-direction re-entry after a stop/target/time exit until the signal resets or reverses. Funding settlements are aligned to the first candle opening at or after the funding timestamp and charged as event cash flows, while the latest known funding rate is forward-filled only for signal features.
+
+The multi-coin workflow uploads per-symbol reports, trade logs, yearly metrics, and a combined test-period leaderboard. These are research results, not live-trading instructions.
