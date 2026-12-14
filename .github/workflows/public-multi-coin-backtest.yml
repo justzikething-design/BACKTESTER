@@ -24,7 +24,7 @@ jobs:
       max-parallel: 5
       matrix:
         symbol: [BTCUSDT, ETHUSDT, BNBUSDT, SOLUSDT, XRPUSDT, DOGEUSDT, ADAUSDT, LINKUSDT, LTCUSDT, TRXUSDT]
-        interval: [15m, 1h, 4h]
+        interval: [5m, 15m, 1h, 4h]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
