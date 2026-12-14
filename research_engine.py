@@ -283,7 +283,8 @@ def _trade_metrics(trades):
     w=trades.loc[trades.net_return>0,"net_return"].sum()
     l=-trades.loc[trades.net_return<0,"net_return"].sum()
     eq=(1+trades.net_return).cumprod()
-    path=pd.concat([pd.Series([1.0]),eq.reset_index(drop=True)],ignore_index=True)\n    dd=(path/path.cummax()-1).min()
+    path=pd.concat([pd.Series([1.0]),eq.reset_index(drop=True)],ignore_index=True)
+    dd=(path/path.cummax()-1).min()
     return {"trades":len(trades),"profit_factor":float(w/l) if l>0 else float("inf"),
         "win_rate":float((trades.net_return>0).mean()),"net_return":float(eq.iloc[-1]-1),
         "max_drawdown":float(dd)}
