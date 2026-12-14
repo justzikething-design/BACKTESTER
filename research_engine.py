@@ -55,6 +55,8 @@ def build_features(raw: pd.DataFrame) -> pd.DataFrame:
     missing=required-set(d.columns)
     if missing: raise ValueError(f"Missing required OHLCV columns: {sorted(missing)}")
     for c in required: d[c]=pd.to_numeric(d[c],errors="coerce")
+    for c in {name for group in OPTIONAL.values() for name in group}:
+        if c in d.columns: d[c]=pd.to_numeric(d[c],errors="coerce")
     d=d.dropna(subset=["open","high","low","close","volume"]).sort_index()
     d=d[~d.index.duplicated(keep="last")]
     d["ret"]=d.close.pct_change()
@@ -222,7 +224,7 @@ def backtest(df: pd.DataFrame, signal: pd.Series, fee_bps=5.0, slippage_bps=2.0,
                 trades.append({"entry_time":d.index[entry_i],"exit_time":d.index[i],"side":"LONG" if pos==1 else "SHORT","entry":entry_px,"exit":exit_px,"gross_return":gross,"funding_return":funding,"net_return":net,"bars":bars,"exit_reason":reason,"equity":equity})
                 pos=0; entry=None; entry_px=sl=tp=None; entry_i=None; bars=0
         if not pos and sig.iloc[i]!=0:
-            pos=int(sig.iloc[i]); entry_i=i+1; entry_px=float(nxt.open)*(1+pos*fee)
+            pos=int(sig.iloc[i]); entry_i=i+1; entry_px=float(nxt.open)
             a=float(d.atr.iloc[i]) if "atr" in d and pd.notna(d.atr.iloc[i]) else np.nan
             if not np.isfinite(a) or a<=0: pos=0; continue
             sl=entry_px-pos*stop_atr*a; tp=entry_px+pos*stop_atr*a*target_rr
