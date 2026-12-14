@@ -236,9 +236,13 @@ def backtest(df: pd.DataFrame, signal: pd.Series, fee_bps=5.0, slippage_bps=2.0,
                     "side":"LONG" if pos==1 else "SHORT","entry":entry_px,"exit":exit_px,
                     "gross_return":gross,"funding_return":funding,"net_return":net,
                     "bars":bars,"exit_reason":reason,"equity":equity})
+                blocked_direction=pos
                 pos=0; entry_px=sl=tp=None; entry_i=None; bars=0
-        if not pos and sig.iloc[i]!=0:
-            candidate=int(sig.iloc[i]); atr=float(d.atr.iloc[i]) if "atr" in d and pd.notna(d.atr.iloc[i]) else np.nan
+        current_signal=int(sig.iloc[i])
+        if current_signal==0:
+            blocked_direction=0
+        if not pos and current_signal!=0 and current_signal!=blocked_direction:
+            candidate=current_signal; atr=float(d.atr.iloc[i]) if "atr" in d and pd.notna(d.atr.iloc[i]) else np.nan
             if not np.isfinite(atr) or atr<=0: continue
             pos=candidate; entry_i=i+1; entry_px=float(nxt.open)
             sl=entry_px-pos*stop_atr*atr
