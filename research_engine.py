@@ -1,5 +1,7 @@
 """Research-grade Binance USD-M perpetual strategy lab.
 
+Public matrix: 10 symbols x 3 timeframes; see docs/BACKTEST_PROTOCOL.md.
+
 Signals are evaluated on closed bars and executed at the next bar open.
 Missing non-OHLCV data disables the relevant strategy; it is never imputed.
 This is a research simulator, not a live trading bot.
