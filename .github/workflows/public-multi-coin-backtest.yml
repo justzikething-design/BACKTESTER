@@ -5,6 +5,7 @@ on:
     paths:
       - "research_engine.py"
       - "download_binance.py"
+      - "run_panel.py"
       - "aggregate_results.py"
       - "requirements.txt"
       - ".github/workflows/public-multi-coin-backtest.yml"
@@ -17,14 +18,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   backtest:
-    name: ${{ matrix.symbol }} ${{ matrix.interval }}
+    name: Panel ${{ matrix.interval }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 4
       matrix:
-        symbol: [BTCUSDT, ETHUSDT, BNBUSDT, SOLUSDT, XRPUSDT, DOGEUSDT, ADAUSDT, LINKUSDT, LTCUSDT, TRXUSDT]
         interval: [5m, 15m, 1h, 4h]
     steps:
       - uses: actions/checkout@v4
@@ -38,21 +38,19 @@ jobs:
           START_MONTH=2020-01
           if [ "${{ matrix.interval }}" = "5m" ]; then START_MONTH=2022-01; fi
           echo "START_MONTH=$START_MONTH" >> $GITHUB_ENV
-      - name: Download public Binance USD-M klines and funding
-        run: python download_binance.py --symbol ${{ matrix.symbol }} --interval ${{ matrix.interval }} --start "$START_MONTH" --out data
-      - name: Run candidate strategies
+      - name: Download Binance USD-M history for the 10-symbol panel
         run: |
-          python research_engine.py data/${{ matrix.symbol }}_${{ matrix.interval }}_${START_MONTH}_latest.csv --out results/${{ matrix.symbol }}_${{ matrix.interval }} --fee-bps 5 --slippage-bps 2 --rr 2
-      - name: Add run metadata
-        if: always()
-        run: |
-          mkdir -p results/${{ matrix.symbol }}_${{ matrix.interval }}
-          printf "symbol=%s\ninterval=%s\nstart=%s\nfee_bps=5\nslippage_bps=2\nrr=2\n" "${{ matrix.symbol }}" "${{ matrix.interval }}" "$START_MONTH" > results/${{ matrix.symbol }}_${{ matrix.interval }}/run_metadata.txt
+          for SYMBOL in BTCUSDT ETHUSDT BNBUSDT SOLUSDT XRPUSDT DOGEUSDT ADAUSDT LINKUSDT LTCUSDT TRXUSDT; do
+            echo "Downloading $SYMBOL ${{ matrix.interval }}"
+            python download_binance.py --symbol "$SYMBOL" --interval ${{ matrix.interval }} --start "$START_MONTH" --out data || echo "WARNING: $SYMBOL download incomplete"
+          done
+      - name: Run synchronized panel backtests
+        run: python run_panel.py --data data --out results --interval ${{ matrix.interval }} --start "$START_MONTH" --fee-bps 5 --slippage-bps 2 --rr 2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: results-${{ matrix.symbol }}-${{ matrix.interval }}
-          path: results/${{ matrix.symbol }}_${{ matrix.interval }}/
+          name: results-${{ matrix.interval }}
+          path: results/
           if-no-files-found: warn
           retention-days: 30
 
@@ -68,6 +66,7 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install pandas
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: results-*
           path: results
