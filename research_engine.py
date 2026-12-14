@@ -44,7 +44,9 @@ def _atr(d,n=14):
     pc=d.close.shift()
     tr=pd.concat([(d.high-d.low),(d.high-pc).abs(),(d.low-pc).abs()],axis=1).max(axis=1)
     return tr.ewm(alpha=1/n,adjust=False).mean()
-def _dir(x): return pd.Series(np.where(x>0,1,np.where(x<0,-1,0)),index=x.index,dtype=float)
+def _dir(x):
+    idx=x.index if hasattr(x,"index") else None
+    return pd.Series(np.where(x>0,1,np.where(x<0,-1,0)),index=idx,dtype=float)
 def _cross(a,b): return _dir(a-b)
 def _col(d,c): return d[c] if c in d else pd.Series(np.nan,index=d.index)
 def _rolling_rank(x,n=100):
