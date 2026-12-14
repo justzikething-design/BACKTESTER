@@ -93,7 +93,7 @@ def build_features(raw: pd.DataFrame) -> pd.DataFrame:
     d["flow_imbalance"]=(_col(d,"taker_buy_base")-_col(d,"taker_sell_base"))/(_col(d,"taker_buy_base")+_col(d,"taker_sell_base"))
     if "taker_buy_base" in d and "taker_sell_base" in d:
         d["cvd"]=(_col(d,"taker_buy_base")-_col(d,"taker_sell_base")).cumsum()
-    if "cvd" in d: d["cvd_div"]=_z(d.cvd.diff(12),50)-_z(d.close.pct_change(12),50)
+    if "cvd" in d: d["cvd_div"]=_z(d.cvd.diff(12),50)-_z(d.close.pct_change(12,fill_method=None),50)
     else: d["cvd_div"]=np.nan
     d["liq_imbalance"]=(_col(d,"short_liquidations")-_col(d,"long_liquidations"))/(_col(d,"short_liquidations")+_col(d,"long_liquidations"))
     d["positioning_z"]=_z(_col(d,"top_long_short_ratio"),100)
@@ -164,7 +164,7 @@ def strategy_catalog():
     add(41,"Hidden Markov Regime Proxy","machine_learning",(),"Transparent regime-state proxy; not a fitted HMM.",lambda d:_dir(d.momentum_48.where(d.vol_rank>0.5,0)))
     add(42,"Bayesian Signal Updating Proxy","machine_learning",(),"Rolling hit-rate-free Bayesian evidence proxy from returns.",lambda d:_dir(_s(d.ret,20)/d.ret.rolling(20).std())
     )
-    add(43,"Online Learning Momentum","machine_learning",(),"Adaptive rolling linear trend proxy; not a trained ML model.",lambda d:_dir(d.close.pct_change(5).rolling(30).mean()))
+    add(43,"Online Learning Momentum","machine_learning",(),"Adaptive rolling linear trend proxy; not a trained ML model.",lambda d:_dir(d.close.pct_change(5,fill_method=None).rolling(30).mean()))
     add(44,"Reinforcement Learning Execution Proxy","machine_learning",(),"Volatility-aware entry timing proxy; no RL training.",lambda d:_dir(d.momentum_12.where(d.vol_rank<0.8,0)))
     add(45,"Meta-Labeling Filter Proxy","machine_learning",(),"Primary breakout filtered by trend and volume confirmation.",lambda d:_dir((c(d)-d.don_hi).where((c(d)>d.don_hi)&(d.vol_z>0)&(d.close>d.ema_trend),0)-(d.don_lo-c(d)).where((c(d)<d.don_lo)&(d.vol_z>0)&(d.close<d.ema_trend),0)))
     add(46,"Triple-Barrier Probability Proxy","machine_learning",(),"ATR-scaled directional barrier proxy; not a calibrated probability model.",lambda d:_dir(d.momentum_12/d.atr_pct))
