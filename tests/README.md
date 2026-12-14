@@ -1,0 +1,1 @@
+Unit tests for the 60-strategy research engine. Run with `python -m unittest discover -s tests -v`.
