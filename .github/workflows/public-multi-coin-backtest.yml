@@ -5,6 +5,7 @@ on:
     paths:
       - "research_engine.py"
       - "download_binance.py"
+      - "aggregate_results.py"
       - "requirements.txt"
       - ".github/workflows/public-multi-coin-backtest.yml"
       - "tests/**"
@@ -32,8 +33,13 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
-      - name: Download public Binance USD-M klines
-        run: python download_binance.py --symbol ${{ matrix.symbol }} --interval ${{ matrix.interval }} --start 2020-01 --out data
+      - name: Select historical start
+        run: |
+          START_MONTH=2020-01
+          if [ "${{ matrix.interval }}" = "5m" ]; then START_MONTH=2022-01; fi
+          echo "START_MONTH=$START_MONTH" >> $GITHUB_ENV
+      - name: Download public Binance USD-M klines and funding
+        run: python download_binance.py --symbol ${{ matrix.symbol }} --interval ${{ matrix.interval }} --start "$START_MONTH" --out data
       - name: Run candidate strategies
         run: |
           python research_engine.py data/${{ matrix.symbol }}_${{ matrix.interval }}_${START_MONTH}_latest.csv --out results/${{ matrix.symbol }}_${{ matrix.interval }} --fee-bps 5 --slippage-bps 2 --rr 2
@@ -41,7 +47,7 @@ jobs:
         if: always()
         run: |
           mkdir -p results/${{ matrix.symbol }}_${{ matrix.interval }}
-          printf "symbol=%s\ninterval=%s\nstart=2020-01\nfee_bps=5\nslippage_bps=2\nrr=2\n" "${{ matrix.symbol }}" "${{ matrix.interval }}" > results/${{ matrix.symbol }}_${{ matrix.interval }}/run_metadata.txt
+          printf "symbol=%s\ninterval=%s\nstart=%s\nfee_bps=5\nslippage_bps=2\nrr=2\n" "${{ matrix.symbol }}" "${{ matrix.interval }}" "$START_MONTH" > results/${{ matrix.symbol }}_${{ matrix.interval }}/run_metadata.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
