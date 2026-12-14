@@ -12,3 +12,7 @@ A strategy report row with status TESTED means the available data was sufficient
 
 ## Follow-on work
 Add historical funding and futures metrics feeds, order-book/trade-level feeds and options data as separate datasets. Build event-time-aware funding accounting, synchronized cross-asset panel backtests, walk-forward splits and portfolio-level concurrency before strategy selection.
+
+
+## Cross-asset panel
+The panel runner aligns each symbol by UTC candle timestamp, creates BTC return, equal-weighted market return excluding the target symbol, and peer-basket return excluding the target and BTC. Strategy #26 (cross-exchange dislocation) remains blocked until a synchronized second-exchange feed is added. Missing symbol history is skipped and logged rather than filled with synthetic candles.
